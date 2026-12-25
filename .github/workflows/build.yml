@@ -1,0 +1,50 @@
+name: Build TC234 CAN BSL
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache TriCore GCC Toolchain
+        id: cache-tricore
+        uses: actions/cache@v4
+        with:
+          path: /opt/tricore-gcc
+          key: tricore-gcc-13.4.1-linux
+
+      - name: Install TriCore GCC 13.4.1
+        if: steps.cache-tricore.outputs.cache-hit != 'true'
+        run: |
+          sudo mkdir -p /opt/tricore-gcc
+          sudo chown $USER:$USER /opt/tricore-gcc
+          wget -q https://github.com/NoMore201/tricore-gcc-toolchain/releases/download/13.4.1/tricore-gcc-13.4.1-linux.tar.gz -O toolchain.tar.gz
+          tar -xzf toolchain.tar.gz -C /opt/tricore-gcc --strip-components=1
+          rm toolchain.tar.gz
+
+      - name: Add Toolchain to PATH
+        run: echo "/opt/tricore-gcc/bin" >> $GITHUB_PATH
+
+      - name: Build BSL Binary
+        run: |
+          tricore-elf-gcc --version
+          make clean && make all
+
+      - name: Upload BSL Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: tc234-can-bsl
+          path: |
+            build/tc234_bsl.bin
+            build/tc234_bsl.hex
+            build/tc234_bsl.elf
+            build/tc234_bsl.map
