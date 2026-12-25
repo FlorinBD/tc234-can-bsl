@@ -260,17 +260,24 @@ static void can0_send_response(uint32_t status_word, uint32_t data_word) {
 /* ============================================================================
  * 7. ENTRY POINT & BUCLA DE COMENZI BSL
  * ============================================================================ */
-void __attribute__((section(".text._start"))) _start(void) {
-    /* Seteaza Stack Pointer (A10) in varful DSPR */
-    __asm__ volatile ("movh.a %%a10, 0x7002" ::: "a10");
-    __asm__ volatile ("lea %%a10, [%%a10]0xDF00" ::: "a10");
+static void __attribute__((noreturn)) bsl_main(void);
 
+void __attribute__((naked, section(".text._start"))) _start(void) {
+    /* Seteaza Stack Pointer (A10) = 0x70030000 - 0x2100 = 0x7002DF00 si sare in bsl_main */
+    __asm__ volatile (
+        "movh.a %a10, 0x7003;"
+        "lea    %a10, [%a10]-0x2100;"
+        "j      bsl_main;"
+    );
+}
+
+static void __attribute__((noreturn)) bsl_main(void) {
     wdt_disable_all();
     flash_init_bsl();
     can0_init_keep_baudrate();
 
-    /* Trimite "BSL Ready" (0x000000AA, v1.4) */
-    can0_send_response(0x000000AAU, 0x00010004U);
+    /* Trimite "BSL Ready" (0x000000AA, v1.5) */
+    can0_send_response(0x000000AAU, 0x00010005U);
 
     uint32_t target_addr     = 0x70000000U;
     uint32_t flash_page_addr = 0xA0000000U;
