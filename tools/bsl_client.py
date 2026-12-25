@@ -27,6 +27,8 @@ class TC234BSLClient:
         low = (cmd & 0xFF) | ((arg1 & 0xFF) << 8) | ((arg2 & 0xFFFF) << 16)
         payload = struct.pack("<II", low, high)
         msg = can.Message(arbitration_id=ID_CMD_RX, data=payload, is_extended_id=False)
+        while self.bus.recv(timeout=0) is not None:
+            pass  # goleste raspunsurile vechi (ex. "BSL Ready")
         self.bus.send(msg)
 
         deadline = time.time() + timeout
@@ -35,8 +37,9 @@ class TC234BSLClient:
             if rx and rx.arbitration_id == ID_RESP_TX and len(rx.data) == 8:
                 status, data = struct.unpack("<II", rx.data)
                 if (status & 0xFF00) == 0xEE00:
-                    raise RuntimeError(f"BSL Error status=0x{status:08X}, FSR=0x{data:08X}")
-                return status, data
+                    raise RuntimeError(f"BSL Error status=0x{status:08X}, data=0x{data:08X}")
+                if status == cmd:
+                    return status, data
         raise TimeoutError(f"Timeout asteptand raspuns la CMD 0x{cmd:02X}")
 
     def read32(self, addr: int) -> int:
