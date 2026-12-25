@@ -496,24 +496,24 @@ static void __attribute__((noreturn)) bsl_loop(void) {
 				case 0x0CU: {
 					uint32_t len = high;             // Numărul de word-uri (32-bit) de citit
 					// 1. Verificare adresă permisa
-					if (target_address < 0x80000000U) {
+					if (target_addr < 0x80000000U) {
 						can1_send_response(0x0000000CU, 0xDEAD0001U); // Cod eroare: adresă gresita
 						break;
 					}
 					// 2. Verificare aliniere adresă (previne HardFault pe ARM / TriCore)
-					if ((target_address & 0x3U) != 0U) {
+					if ((target_addr & 0x3U) != 0U) {
 						can1_send_response(0x0000000CU, 0xDEAD0001U); // Cod eroare: adresă nealiniată
 						break;
 					}
 
 					// 3. Inițializare BSL dacă se accesează zona respectivă
-					if ((target_address >> 24) == 0xAFU) {
+					if ((target_addr >> 24) == 0xAFU) {
 						flash_init_bsl();
 					}
 
 					// 4. Citire și trimitere în buclă (bulk)
 					for (uint32_t i = 0U; i < len; i++) {
-						uint32_t current_addr = target_address + (i * 4U);
+						uint32_t current_addr = target_addr + (i * 4U);
 						uint32_t val = *(volatile uint32_t *)current_addr;
 
 						// Trimite fiecare word citit înapoi pe CAN
