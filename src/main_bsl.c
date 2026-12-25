@@ -262,12 +262,8 @@ static void can0_send_response(uint32_t status_word, uint32_t data_word) {
  * ============================================================================ */
 void __attribute__((section(".text._start"))) _start(void) {
     /* Seteaza Stack Pointer (A10) in varful DSPR */
-    __asm__ volatile (
-        "movh.a %%a10, 0x7002
-	"
-        "lea    %%a10, [%%a10]0xDF00"
-        ::: "a10"
-    );
+    __asm__ volatile ("movh.a %%a10, 0x7002" ::: "a10");
+    __asm__ volatile ("lea %%a10, [%%a10]0xDF00" ::: "a10");
 
     wdt_disable_all();
     flash_init_bsl();
