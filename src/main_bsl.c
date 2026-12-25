@@ -200,8 +200,8 @@ static void can1_enable_module_and_pins(void) {
         while (CAN_CLC & (1U << 1)) {}
     }
     /* P14.0 = TXDCAN1 (push-pull alt5), P14.1 = RXDCAN1B (input pull-up) */
-    //P14_IOCR0 = (P14_IOCR0 & ~0x0000F8F8U) | (0x15U << 3) | (0x02U << 11);
-    //CAN_NPCR1 = (CAN_NPCR1 & ~0x7U) | 0x1U;      /* RXSEL = B */
+    P14_IOCR0 = (P14_IOCR0 & ~0x0000F8F8U) | (0x15U << 3) | (0x02U << 11);
+    CAN_NPCR1 = (CAN_NPCR1 & ~0x7U) | 0x1U;      /* RXSEL = B */
 }
 
 static void can1_setup_bsl_objects(void) {
@@ -336,7 +336,7 @@ void __attribute__((noreturn, used)) bsl_main(void) {
     __asm__ volatile ("mtcr $btv, %0\n isync" :: "d" (__trap_table));
     cpu_endinit_set();
 
-    can1_setup_bsl_objects();
+    //can1_setup_bsl_objects();
 
     /* Trimite "BSL Ready" pe ID 0x101 (Status = 0x000000AA, Version = 0x00010009) */
     can1_send_response(0x000000AAU, 0x00010009U);
