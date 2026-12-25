@@ -12,6 +12,9 @@
 /* ============================================================================
  * 2. REGISTRE MULTICAN+ (TC234)
  * ============================================================================ */
+#define CAN_CLC             (*(volatile uint32_t *)0xF0018000U)
+#define CAN_NPCR1           (*(volatile uint32_t *)0xF001830CU)
+#define P14_IOCR0           (*(volatile uint32_t *)0xF003B410U)
 #define CAN_PANCTR          (*(volatile uint32_t *)0xF00181C4U)
 #define CAN_NCR1            (*(volatile uint32_t *)0xF0018300U) /* Node 1: P14.0/P14.1 */
 
@@ -187,7 +190,23 @@ static void pan_cmd(uint32_t cmd, uint32_t arg1, uint32_t arg2) {
     while (CAN_PANCTR & (3U << 8)) {}
 }
 
+/* Nu presupune ca BootROM-ul lasa modulul si pinii activi la iesire.
+ * FDR, MCR si NBTR raman cele auto-detectate (nu sunt rescrise). */
+static void can1_enable_module_and_pins(void) {
+    if (CAN_CLC & (1U << 1)) {                   /* DISS: modul dezactivat */
+        cpu_endinit_clear();
+        CAN_CLC &= ~(1U << 0);                   /* DISR = 0 */
+        cpu_endinit_set();
+        while (CAN_CLC & (1U << 1)) {}
+    }
+    /* P14.0 = TXDCAN1 (push-pull alt5), P14.1 = RXDCAN1B (input pull-up) */
+    P14_IOCR0 = (P14_IOCR0 & ~0x0000F8F8U) | (0x15U << 3) | (0x02U << 11);
+    CAN_NPCR1 = (CAN_NPCR1 & ~0x7U) | 0x1U;      /* RXSEL = B */
+}
+
 static void can1_setup_bsl_objects(void) {
+    can1_enable_module_and_pins();
+
     /* Reset toti bitii de control (inclusiv MSGVAL) inainte de reconfigurare */
     CAN_MOCTR0 = 0x0000FFFFU;
     CAN_MOCTR1 = 0x0000FFFFU;
