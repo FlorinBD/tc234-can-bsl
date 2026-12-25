@@ -341,7 +341,6 @@ void __attribute__((noreturn, used)) bsl_main(void) {
     /* Trimite "BSL Ready" pe ID 0x101 (Status = 0x000000AA, Version = 0x00010009) */
     can1_send_response(0x000000AAU, 0x00010009U);
 
-    flash_init_bsl();
     bsl_loop();
 }
 
@@ -376,6 +375,7 @@ static void __attribute__((noreturn)) bsl_loop(void) {
 
             switch (cmd) {
                 case 0x01U: {
+                    if ((high >> 24) == 0xAFU) { flash_init_bsl(); }
                     uint32_t val = *(volatile uint32_t *)high;
                     can1_send_response(0x00000001U, val);
                     break;
@@ -463,6 +463,7 @@ static void __attribute__((noreturn)) bsl_loop(void) {
                 }
 
                 case 0x0AU: {
+                    flash_init_bsl();
                     if ((high < FLASH_CMD_BASE) || (high >= UCB_START_ADDR)) {
                         can1_send_response(0x0000EE0AU, 0xDEAD0001U);
                         break;
