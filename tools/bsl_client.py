@@ -67,10 +67,6 @@ class TC234BSLClient:
             raise RuntimeError(f"Burst mismatch: expected 0x{expected_ptr:08X}, got 0x{final_ptr:08X}")
 
     def disable_flash_protection(self, ucb_id: int = 0, password_words=None):
-        """
-        ucb_id: 0 = UCB_PFLASH, 1 = UCB_DFLASH, 2 = UCB_DBG
-        password_words: lista de 8 int-uri uint32 (default: 8 x 0x00000000)
-        """
         if password_words is None:
             password_words = [0] * 8
         if len(password_words) != 8:
@@ -105,7 +101,6 @@ class TC234BSLClient:
                 print(f"Programat {page_idx + 1}/{total_pages} pagini PFlash (0x{target_flash_addr:08X})")
 
     def dflash_read_bytes(self, dflash_addr: int, length: int) -> bytes:
-        """Citeste bloc de date din DFlash0 (ex. 0xAF000000) in multiplu de 4 bytes."""
         if length % 4 != 0:
             raise ValueError("Lungimea de citire trebuie sa fie multiplu de 4 bytes.")
         out = bytearray()
@@ -115,7 +110,6 @@ class TC234BSLClient:
         return bytes(out)
 
     def dflash_program_bytes(self, dflash_addr: int, data: bytes):
-        """Scrie date in DFlash0 in pagini de 32 bytes (necesita sector sters in prealabil)."""
         if len(data) % 32 != 0:
             data += b"\x00" * (32 - (len(data) % 32))
 

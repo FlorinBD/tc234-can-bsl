@@ -23,28 +23,29 @@
 #define CAN_NPCR0           (*(volatile uint32_t *)0xF001820CU)
 #define CAN_NBTR0           (*(volatile uint32_t *)0xF0018210U)
 
-/* MO0: Command RX (ID 0x100) */
-#define CAN_MOFCR0          (*(volatile uint32_t *)0xF0019000U)
-#define CAN_MODATAL0        (*(volatile uint32_t *)0xF0019008U)
-#define CAN_MODATAH0        (*(volatile uint32_t *)0xF001900CU)
-#define CAN_MOAMR0          (*(volatile uint32_t *)0xF0019014U)
-#define CAN_MOAR0           (*(volatile uint32_t *)0xF0019018U)
-#define CAN_MOCTR0          (*(volatile uint32_t *)0xF001901CU)
+/* Folosim MO10, MO11, MO12 pentru a nu intra in conflict cu MO-urile BootROM */
+/* MO10: Command RX (ID 0x100) */
+#define CAN_MOFCR10         (*(volatile uint32_t *)0xF0019140U)
+#define CAN_MODATAL10       (*(volatile uint32_t *)0xF0019148U)
+#define CAN_MODATAH10       (*(volatile uint32_t *)0xF001914CU)
+#define CAN_MOAMR10         (*(volatile uint32_t *)0xF0019154U)
+#define CAN_MOAR10          (*(volatile uint32_t *)0xF0019158U)
+#define CAN_MOCTR10         (*(volatile uint32_t *)0xF001915CU)
 
-/* MO1: Response TX (ID 0x101) */
-#define CAN_MOFCR1          (*(volatile uint32_t *)0xF0019020U)
-#define CAN_MODATAL1        (*(volatile uint32_t *)0xF0019028U)
-#define CAN_MODATAH1        (*(volatile uint32_t *)0xF001902CU)
-#define CAN_MOAR1           (*(volatile uint32_t *)0xF0019038U)
-#define CAN_MOCTR1          (*(volatile uint32_t *)0xF001903CU)
+/* MO11: Response TX (ID 0x101) */
+#define CAN_MOFCR11         (*(volatile uint32_t *)0xF0019160U)
+#define CAN_MODATAL11       (*(volatile uint32_t *)0xF0019168U)
+#define CAN_MODATAH11       (*(volatile uint32_t *)0xF001916CU)
+#define CAN_MOAR11          (*(volatile uint32_t *)0xF0019178U)
+#define CAN_MOCTR11         (*(volatile uint32_t *)0xF001917CU)
 
-/* MO2: Burst Data Stream RX (ID 0x102) */
-#define CAN_MOFCR2          (*(volatile uint32_t *)0xF0019040U)
-#define CAN_MODATAL2        (*(volatile uint32_t *)0xF0019048U)
-#define CAN_MODATAH2        (*(volatile uint32_t *)0xF001904CU)
-#define CAN_MOAMR2          (*(volatile uint32_t *)0xF0019054U)
-#define CAN_MOAR2           (*(volatile uint32_t *)0xF0019058U)
-#define CAN_MOCTR2          (*(volatile uint32_t *)0xF001905CU)
+/* MO12: Burst Data Stream RX (ID 0x102) */
+#define CAN_MOFCR12         (*(volatile uint32_t *)0xF0019180U)
+#define CAN_MODATAL12       (*(volatile uint32_t *)0xF0019188U)
+#define CAN_MODATAH12       (*(volatile uint32_t *)0xF001918CU)
+#define CAN_MOAMR12         (*(volatile uint32_t *)0xF0019194U)
+#define CAN_MOAR12          (*(volatile uint32_t *)0xF0019198U)
+#define CAN_MOCTR12         (*(volatile uint32_t *)0xF001919CU)
 
 /* ============================================================================
  * 3. REGISTRE FLASH, DFLASH & UCB PROTECTION (PMU0 / FSI - TC234)
@@ -176,28 +177,19 @@ static uint32_t flash_write_page(uint32_t page_addr) {
     return flash_wait_busy();
 }
 
-/* ucb_id: 0 = UCB_PFLASH, 1 = UCB_DFLASH, 2 = UCB_DBG
- * pw: pointer catre vector de 8 cuvinte uint32_t (256-bit password) */
 static uint32_t flash_disable_protection(uint32_t ucb_id, const uint32_t *pw) {
     flash_clear_status();
-
-    /* Ciclu 1: Selectie UCB */
     FLASH_REG_553C = ucb_id;
-
-    /* Ciclurile 2..9: Parola de 256 biti (PW0..PW7) */
     for (uint32_t i = 0U; i < 8U; i++) {
         FLASH_REG_553C = pw[i];
     }
-
-    /* Ciclu 10: Confirmare comanda Disable Protection */
     FLASH_REG_553C = 0x00000001U;
     __asm__ volatile ("dsync");
-
     return flash_wait_busy();
 }
 
 /* ============================================================================
- * 6. INITIALIZARE CAN PE P14.0/P14.1 (PASTRAND BAUDRATE SI PLL BOOTROM)
+ * 6. INITIALIZARE CAN PE P14.0/P14.1 (PASTRAND HARDWARE-UL BOOTROM)
  * ============================================================================ */
 static void pan_cmd(uint32_t cmd, uint32_t arg1, uint32_t arg2) {
     while (CAN_PANCTR & (1U << 8)) {}
@@ -205,56 +197,42 @@ static void pan_cmd(uint32_t cmd, uint32_t arg1, uint32_t arg2) {
     while (CAN_PANCTR & (1U << 8)) {}
 }
 
-static void can0_init_keep_baudrate(void) {
-    uint32_t saved_nbtr0 = CAN_NBTR0;
-    uint32_t saved_fdr   = CAN_FDR;
-
-    cpu_endinit_clear();
-    P14_IOCR0 = (P14_IOCR0 & ~0x0000FFFFU) | (0x15U << 0) | (0x00U << 8);
-    P14_PDR0  = (P14_PDR0  & ~0x000000FFU) | 0x00U;
-    if ((CAN_CLC & 0x00000002U) != 0U) {
-        CAN_CLC = 0x00000000U;
-        while ((CAN_CLC & 0x00000002U) != 0U) {}
-    }
-    cpu_endinit_set();
-
-    CAN_FDR = (saved_fdr != 0U) ? saved_fdr : ((1U << 14) | 0x3FFU);
+static void can0_attach_bsl_objects(void) {
+    /* BootROM a configurat deja P14.0/P14.1, CAN_CLC, CAN_FDR, CAN_NBTR0 si Node 0!
+     * Nu resetam CAN_FDR/CAN_NBTR0 ca sa nu alteram ceasul/baudrate-ul autodetectat. */
     while (CAN_PANCTR & (1U << 8)) {}
 
-    CAN_NCR0  = (1U << 6) | (1U << 0); /* CCE = 1, INIT = 1 */
-    CAN_NPCR0 = 0x00000000U;           /* RXDCAN0A -> P14.1 */
-    CAN_NBTR0 = saved_nbtr0;
+    /* Aloca MO10 (CMD RX), MO11 (RESP TX), MO12 (BURST RX) in Lista 1 (Node 0) */
+    pan_cmd(0x02U, 10U, 1U);
+    pan_cmd(0x02U, 11U, 1U);
+    pan_cmd(0x02U, 12U, 1U);
 
-    /* Aloca MO0 (CMD RX), MO1 (RESP TX), MO2 (BURST RX) in Lista 1 */
-    pan_cmd(0x02U, 0U, 1U);
-    pan_cmd(0x02U, 1U, 1U);
-    pan_cmd(0x02U, 2U, 1U);
+    /* MO10: Command RX (ID 0x100) */
+    CAN_MOAMR10 = (0x7FFU << 18);
+    CAN_MOAR10  = (1U << 30) | (0x100U << 18);
+    CAN_MOFCR10 = (8U << 24);
+    CAN_MOCTR10 = (1U << 21) | (1U << 23) | (1U << 20);
 
-    /* MO0: Command RX (ID 0x100) */
-    CAN_MOAMR0 = (0x7FFU << 18);
-    CAN_MOAR0  = (1U << 30) | (0x100U << 18);
-    CAN_MOFCR0 = (8U << 24);
-    CAN_MOCTR0 = (1U << 21) | (1U << 23) | (1U << 20);
+    /* MO11: Response TX (ID 0x101) */
+    CAN_MOAR11  = (1U << 30) | (0x101U << 18);
+    CAN_MOFCR11 = (8U << 24);
+    CAN_MOCTR11 = (1U << 21) | (1U << 25) | (1U << 26) | (1U << 27);
 
-    /* MO1: Response TX (ID 0x101) */
-    CAN_MOAR1  = (1U << 30) | (0x101U << 18);
-    CAN_MOFCR1 = (8U << 24);
-    CAN_MOCTR1 = (1U << 21) | (1U << 25) | (1U << 26) | (1U << 27);
+    /* MO12: Burst Data Stream RX (ID 0x102) */
+    CAN_MOAMR12 = (0x7FFU << 18);
+    CAN_MOAR12  = (1U << 30) | (0x102U << 18);
+    CAN_MOFCR12 = (8U << 24);
+    CAN_MOCTR12 = (1U << 21) | (1U << 23) | (1U << 20);
 
-    /* MO2: Burst Data Stream RX (ID 0x102) */
-    CAN_MOAMR2 = (0x7FFU << 18);
-    CAN_MOAR2  = (1U << 30) | (0x102U << 18);
-    CAN_MOFCR2 = (8U << 24);
-    CAN_MOCTR2 = (1U << 21) | (1U << 23) | (1U << 20);
-
+    /* Asigura ca Node 0 este pornit (INIT=0, CCE=0) */
     CAN_NCR0 = 0x00000000U;
 }
 
 static void can0_send_response(uint32_t status_word, uint32_t data_word) {
-    CAN_MODATAL1 = status_word;
-    CAN_MODATAH1 = data_word;
-    CAN_MOCTR1   = (1U << 24) | (1U << 19);
-    while (CAN_MOCTR1 & (1U << 8)) {}
+    CAN_MODATAL11 = status_word;
+    CAN_MODATAH11 = data_word;
+    CAN_MOCTR11   = (1U << 24) | (1U << 19);
+    while (CAN_MOCTR11 & (1U << 8)) {}
 }
 
 /* ============================================================================
@@ -275,31 +253,31 @@ __asm__(
 void __attribute__((noreturn, used)) bsl_main(void) {
     wdt_disable_all();
     flash_init_bsl();
-    can0_init_keep_baudrate();
+    can0_attach_bsl_objects();
 
-    /* Trimite "BSL Ready" (0x000000AA, v1.6) */
-    can0_send_response(0x000000AAU, 0x00010006U);
+    /* Trimite "BSL Ready" (0x000000AA, v1.7) */
+    can0_send_response(0x000000AAU, 0x00010007U);
 
     uint32_t target_addr     = 0x70000000U;
     uint32_t flash_page_addr = 0xA0000000U;
 
     while (1) {
-        /* 1. Prioritate maxima pe MO2 (ID 0x102 - Burst Data Stream) */
-        if (CAN_MOCTR2 & (1U << 3)) {
-            uint32_t d_low  = CAN_MODATAL2;
-            uint32_t d_high = CAN_MODATAH2;
-            CAN_MOCTR2      = (1U << 3); /* Clear NEWDAT */
+        /* 1. Prioritate maxima pe MO12 (ID 0x102 - Burst Data Stream) */
+        if (CAN_MOCTR12 & (1U << 3)) {
+            uint32_t d_low  = CAN_MODATAL12;
+            uint32_t d_high = CAN_MODATAH12;
+            CAN_MOCTR12     = (1U << 3); /* Clear NEWDAT */
 
             *(volatile uint32_t *)target_addr        = d_low;
             *(volatile uint32_t *)(target_addr + 4U) = d_high;
             target_addr += 8U;
         }
 
-        /* 2. Procesare comenzi pe MO0 (ID 0x100) */
-        if (CAN_MOCTR0 & (1U << 3)) {
-            uint32_t low  = CAN_MODATAL0;
-            uint32_t high = CAN_MODATAH0;
-            CAN_MOCTR0    = (1U << 3); /* Clear NEWDAT */
+        /* 2. Procesare comenzi pe MO10 (ID 0x100) */
+        if (CAN_MOCTR10 & (1U << 3)) {
+            uint32_t low  = CAN_MODATAL10;
+            uint32_t high = CAN_MODATAH10;
+            CAN_MOCTR10   = (1U << 3); /* Clear NEWDAT */
 
             uint8_t cmd   = (uint8_t)(low & 0xFFU);
             uint8_t arg1  = (uint8_t)((low >> 8) & 0xFFU);
@@ -337,7 +315,6 @@ void __attribute__((noreturn, used)) bsl_main(void) {
 
                 /* 0x04: FLASH_ERASE (arg1 = sector_count, high = start_addr PFlash/DFlash) */
                 case 0x04U: {
-                    /* Protectie anti-brick: blocheaza stergerea zonei UCB (0xAF100000+) */
                     if (high >= UCB_START_ADDR) {
                         can0_send_response(0x0000EE04U, 0xDEAD0001U);
                         break;
