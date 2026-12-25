@@ -13,3 +13,7 @@ Second-stage Bootstrap Loader (BSL) bare-metal pentru microcontrolerul **Infineo
 
 ## Trap-uri
 Un acces invalid răspunde pe `0x101` cu status `0x0000EE7x` (x = clasa trap-ului) și data = TIN, apoi BSL-ul continuă.
+
+
+## Bit timing CAN
+La pornire la rece, NBTR = `0x3Exx` (20 TQ) produce erori de ACK. BSL-ul il schimba in `0x7Fxx` (25 TQ), cu acelasi prescaler. Testat pe TC234 la 500k.

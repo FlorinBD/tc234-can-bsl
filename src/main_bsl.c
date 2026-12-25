@@ -13,6 +13,7 @@
  * 2. REGISTRE MULTICAN+ (TC234)
  * ============================================================================ */
 #define CAN_CLC             (*(volatile uint32_t *)0xF0018000U)
+#define CAN_NBTR1           (*(volatile uint32_t *)0xF0018310U)
 #define CAN_NPCR1           (*(volatile uint32_t *)0xF001830CU)
 #define P14_IOCR0           (*(volatile uint32_t *)0xF003B410U)
 #define CAN_PANCTR          (*(volatile uint32_t *)0xF00181C4U)
@@ -233,6 +234,14 @@ static void can1_setup_bsl_objects(void) {
     CAN_MOAMR2 = (1U << 29) | (0x7FFU << 18);
     CAN_MOAR2  = (1U << 30) | (0x102U << 18);
     CAN_MOCTR2 = (1U << 21) | (1U << 23);
+
+    /* La pornire la rece BootROM-ul lasa TSEG pentru 40 MHz (20 TQ, 0x3Exx),
+     * dar BSL-ul ruleaza cu 50 MHz: trecem la 25 TQ (0x7Fxx), acelasi prescaler. */
+    uint32_t nbtr = CAN_NBTR1;
+    if ((nbtr & 0xFF00U) == 0x3E00U) {
+        CAN_NCR1 |= (1U << 0) | (1U << 6);       /* INIT + CCE */
+        CAN_NBTR1 = (nbtr & 0xFFFF00FFU) | 0x7F00U;
+    }
 
     /* Porneste Node 1: sterge INIT (bit 0) si CCE (bit 6), pastreaza restul */
     CAN_NCR1 &= ~((1U << 0) | (1U << 6));
