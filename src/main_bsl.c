@@ -262,16 +262,19 @@ static void can0_send_response(uint32_t status_word, uint32_t data_word) {
  * ============================================================================ */
 void __attribute__((section(".text._start"))) _start(void) {
     /* Seteaza Stack Pointer (A10) in varful DSPR */
-    __asm__ volatile ("movh.a %%a10, 0x7002
+    __asm__ volatile (
+        "movh.a %%a10, 0x7002
 	"
-                      "lea    %%a10, [%%a10]0xDF00" ::: "a10");
+        "lea    %%a10, [%%a10]0xDF00"
+        ::: "a10"
+    );
 
     wdt_disable_all();
     flash_init_bsl();
     can0_init_keep_baudrate();
 
-    /* Trimite "BSL Ready" (0x000000AA, v1.3) */
-    can0_send_response(0x000000AAU, 0x00010003U);
+    /* Trimite "BSL Ready" (0x000000AA, v1.4) */
+    can0_send_response(0x000000AAU, 0x00010004U);
 
     uint32_t target_addr     = 0x70000000U;
     uint32_t flash_page_addr = 0xA0000000U;
@@ -332,7 +335,7 @@ void __attribute__((section(".text._start"))) _start(void) {
                 case 0x04U: {
                     /* Protectie anti-brick: blocheaza stergerea zonei UCB (0xAF100000+) */
                     if (high >= UCB_START_ADDR) {
-                        can0_send_response(0x0000EE04U, 0xDEAD0UCBU);
+                        can0_send_response(0x0000EE04U, 0xDEAD0001U);
                         break;
                     }
                     uint32_t err = flash_erase_sectors(high, (uint32_t)arg1);
@@ -388,7 +391,7 @@ void __attribute__((section(".text._start"))) _start(void) {
                 /* 0x0A: DFLASH_PAGE_START (high = DFlash page_addr aliniat la 32B, ex. 0xAF000000) */
                 case 0x0AU: {
                     if (high >= UCB_START_ADDR) {
-                        can0_send_response(0x0000EE0AU, 0xDEAD0UCBU);
+                        can0_send_response(0x0000EE0AU, 0xDEAD0001U);
                         break;
                     }
                     flash_page_addr = high;
