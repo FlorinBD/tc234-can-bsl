@@ -336,7 +336,7 @@ void __attribute__((noreturn, used)) bsl_main(void) {
     __asm__ volatile ("mtcr $btv, %0\n isync" :: "d" (__trap_table));
     cpu_endinit_set();
 
-    //can1_setup_bsl_objects();
+    can1_setup_bsl_objects();
 
     /* Trimite "BSL Ready" pe ID 0x101 (Status = 0x000000AA, Version = 0x00010009) */
     can1_send_response(0x000000AAU, 0x00010009U);
