@@ -2,10 +2,10 @@ ENTRY(_start)
 
 MEMORY
 {
-    /* CPU0 Local PSPR (BootROM TC2xx loads & jumps to 0xC0000000) */
+    /* CPU0 Local PSPR (Adresa oficiala de jump BootROM CAN-BSL pe AURIX TC2xx) */
     PSPR (rx!p) : ORIGIN = 0xC0000000, LENGTH = 24K
-    /* CPU0 Local DSPR */
-    DSPR (w!xp) : ORIGIN = 0x70000000, LENGTH = 184K
+    /* CPU0 Local DSPR (112KB rezervati pentru compatibilitate TC234 120KB/184KB) */
+    DSPR (w!xp) : ORIGIN = 0x70000000, LENGTH = 112K
 }
 
 SECTIONS

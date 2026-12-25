@@ -2,7 +2,7 @@ CC      = tricore-elf-gcc
 OBJCOPY = tricore-elf-objcopy
 SIZE    = tricore-elf-size
 
-CFLAGS  = -mcpu=tc23xx -O2 -Wall -Wextra -ffreestanding -nostdlib -fdata-sections -ffunction-sections
+CFLAGS  = -mcpu=tc23xx -Os -Wall -Wextra -ffreestanding -nostdlib -fdata-sections -ffunction-sections
 LDFLAGS = -T linker/tc234_ram.ld -nostartfiles -Wl,--gc-sections -Wl,-Map=$(BUILD_DIR)/tc234_bsl.map
 
 BUILD_DIR = build
