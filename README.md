@@ -1,6 +1,7 @@
 # AURIX TC234 CAN Bootstrap Loader (BSL)
 
-Second-stage Bootstrap Loader (BSL) bare-metal pentru microcontrolerul **Infineon AURIX TC234**, rulat din PSPR (`0x70100000`) prin **MultiCAN+ (CAN Node 0 pe P14.0 TX / P14.1 RX)**, cu compilare automată prin **GitHub Actions** (`tricore-elf-gcc`).
+Second-stage Bootstrap Loader (BSL) bare-metal pentru microcontrolerul **Infineon AURIX TC234**, rulat din PSPR (`0x70100000`) prin **MultiCAN+ (CAN Node 0 pe P14.0 TX / P14.1 RX)**, cu compilare automată prin **GitHub Actions** (`tricore-elf-gcc` din https://github.com/NoMore201/tricore-gcc-toolchain).
+
 Made by Claude AI with close supervision from my side
 
 ## Caracteristici
