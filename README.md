@@ -42,7 +42,7 @@ tc234-can-bsl/
 | `0x09` | `FLASH_DISABLE_PROT` | `ARG1 = ucb_id` (`0`: PFlash, `1`: DFlash, `2`: DBG), `ARG2 = offset` DSPR | Deblochează temporar protecția UCB folosind parola de 256-bit (32B) din DSPR |
 | `0x0A` | `DFLASH_PAGE_START` | `HIGH = page_addr` (aliniat 32B, ex. `0xAF000000`) | Intră în DFlash Page Mode (`0x5D`) |
 | `0x0B` | `DFLASH_PAGE_WRITE` | `ARG2 = offset` în DSPR (față de `0x70000000`) | Încarcă 32B din DSPR și scrie pagina DFlash |
-| `0x0C` | `BULK_READ` | ARG2 = delay in ms intre cadre| HIGH = Length in words (32bits) | Bulk read at specified address (CMD 0x02) |
+| `0x0C` | `BULK_READ` | `ARG2 = delay` in ms intre cadre, `HIGH = Length` in words (32bits) | Bulk read at specified address (CMD 0x02) |
 
 ## Compilare Locală sau pe GitHub
 1. Urcă conținutul acestui folder într-un repository GitHub pe branch-ul `main`.
