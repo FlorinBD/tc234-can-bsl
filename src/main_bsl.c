@@ -516,6 +516,9 @@ static void __attribute__((noreturn)) bsl_loop(void) {
 					for (uint32_t i = 0U; i < len; i++) {
 						uint32_t val = *(volatile uint32_t *)(target_addr + i * 4U);
 						can1_send_response((i << 16) | 0x0CU, val);
+						//wait a bit to recieve
+						uint32_t t0 = *(volatile uint32_t *)0xF0000010U;              /* STM0_TIM0 */
+						while ((*(volatile uint32_t *)0xF0000010U - t0) < (uint32_t)arg2 * 100U) {}
 					}
 					break;
 				}
