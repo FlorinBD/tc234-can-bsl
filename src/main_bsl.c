@@ -514,6 +514,7 @@ static void __attribute__((noreturn)) bsl_loop(void) {
 						flash_init_bsl();                            /* MARP + MARD */
 					}
 					for (uint32_t i = 0U; i < len; i++) {
+						if (CAN_MOCTR0 & (1U << 3)) { break; }  /* comanda noua pe 0x100: abandoneaza */
 						uint32_t val = *(volatile uint32_t *)(target_addr + i * 4U);
 						can1_send_response((i << 16) | 0x0CU, val);
 						//wait a bit to recieve
