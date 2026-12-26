@@ -47,6 +47,7 @@
  * 3. REGISTRE FLASH, DFLASH & UCB PROTECTION (PMU0 / FSI - TC234)
  * ============================================================================ */
 #define FLASH0_FSR          (*(volatile uint32_t *)0xF8002010U)
+#define FLASH0_MARP         (*(volatile uint32_t *)0xF80020A8U)
 #define FLASH0_MARD         (*(volatile uint32_t *)0xF80020ACU)
 
 #define FLASH_CMD_BASE      0xAF000000U
@@ -110,10 +111,16 @@ static inline void safety_endinit_set(void)   { wdt_modify_con0(&SCU_WDTSCON0, 1
  * 5. RUTINE PFLASH, DFLASH & UCB UNLOCK (EXECUTATE DIN PSPR 0xC0000000)
  * ============================================================================ */
 static void flash_init_bsl(void) {
-    /* Fara trap la citirea paginilor DFlash sterse (TRAPDIS = bit 15) */
+    /* Fara trap la erori ECC necorectabile (ex. pagini sterse):
+     * MARP.TRAPDIS = PFlash, MARD.TRAPDIS = DFlash (bit 15).
+     * Se deschid ambele ENDINIT, apoi se restaureaza. */
+    cpu_endinit_clear();
     safety_endinit_clear();
+    FLASH0_MARP |= (1U << 15);
     FLASH0_MARD |= (1U << 15);
     safety_endinit_set();
+    cpu_endinit_set();
+    __asm__ volatile ("dsync\n isync");
 }
 
 static uint32_t flash_wait_busy(void) {
@@ -384,7 +391,8 @@ static void __attribute__((noreturn)) bsl_loop(void) {
 
             switch (cmd) {
                 case 0x01U: {
-                    if ((high >> 24) == 0xAFU) { flash_init_bsl(); }
+                    uint32_t seg = high >> 24;     /* PFlash 0x80/0xA0, DFlash 0xAF */
+                    if ((seg == 0x80U) || (seg == 0xA0U) || (seg == 0xAFU)) { flash_init_bsl(); }
                     uint32_t val = *(volatile uint32_t *)high;
                     can1_send_response(0x00000001U, val);
                     break;
@@ -492,32 +500,22 @@ static void __attribute__((noreturn)) bsl_loop(void) {
                     can1_send_response((err == 0U) ? 0x0000000BU : 0x0000EE0BU, err);
                     break;
                 }
-				//BULK Read
-				case 0x0CU: {
-					uint32_t len = high;             // Numărul de word-uri (32-bit) de citit
-					// 1. Verificare adresă permisa
-					if (target_addr < 0x80000000U) {
-						can1_send_response(0x0000000CU, 0xDEAD0001U); // Cod eroare: adresă gresita
+				
+				case 0x0CU: { /* BULK READ: target_addr = start, HIGH = numar de word-uri */
+					uint32_t len = high;
+					uint32_t seg = target_addr >> 24;
+				
+					if ((target_addr < 0x80000000U) || ((target_addr & 0x3U) != 0U) ||
+						(len == 0U) || (len > 0x4000U)) {            /* max 64 KB */
+						can1_send_response(0x0000EE0CU, 0xDEAD0001U);
 						break;
 					}
-					// 2. Verificare aliniere adresă (previne HardFault pe ARM / TriCore)
-					if ((target_addr & 0x3U) != 0U) {
-						can1_send_response(0x0000000CU, 0xDEAD0001U); // Cod eroare: adresă nealiniată
-						break;
+					if ((seg == 0x80U) || (seg == 0xA0U) || (seg == 0xAFU)) {
+						flash_init_bsl();                            /* MARP + MARD */
 					}
-
-					// 3. Inițializare BSL dacă se accesează zona respectivă
-					if ((target_addr >> 24) == 0xAFU) {
-						flash_init_bsl();
-					}
-
-					// 4. Citire și trimitere în buclă (bulk)
 					for (uint32_t i = 0U; i < len; i++) {
-						uint32_t current_addr = target_addr + (i * 4U);
-						uint32_t val = *(volatile uint32_t *)current_addr;
-
-						// Trimite fiecare word citit înapoi pe CAN
-						can1_send_response(0x0000000CU, val);
+						uint32_t val = *(volatile uint32_t *)(target_addr + i * 4U);
+						can1_send_response((i << 16) | 0x0CU, val);
 					}
 					break;
 				}
